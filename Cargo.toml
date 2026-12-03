@@ -1,0 +1,31 @@
+[workspace]
+resolver = "3"
+members = ["crates/sprawl-core", "crates/bytesprawl", "crates/bytesprawl-rune"]
+# The app is crates/bytesprawl-rune (its UI drawn by Rune), the only binary: `cargo run` runs it.
+# crates/bytesprawl is its model and OS integrations, crates/sprawl-core the scanner.
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/chendrak/bytesprawl"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+# Rune's own [patch.crates-io] table, at the same rev as the rune dependency in
+# crates/bytesprawl-rune. Cargo doesn't inherit a dependency's patches, so an app that
+# builds Rune repeats them (see Rune's crates/rune/README.md). Update the rev together
+# with Rune's, and check Rune's root Cargo.toml for added or removed entries.
+# Rune's accesskit_* patches (macos, windows, unix, atspi_common) are left out: they only
+# apply with Rune's `accessibility` feature, which bytesprawl-rune doesn't turn on.
+[patch.crates-io]
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "dc55e616eab6fbc9512af17c9af13e5d7292e9fd" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "dc55e616eab6fbc9512af17c9af13e5d7292e9fd" }
+winit = { git = "https://github.com/anomalyco/rune", rev = "dc55e616eab6fbc9512af17c9af13e5d7292e9fd" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "dc55e616eab6fbc9512af17c9af13e5d7292e9fd" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "dc55e616eab6fbc9512af17c9af13e5d7292e9fd" }

@@ -1,0 +1,34 @@
+// Windows resources for bytesprawl.exe: icon, manifest and version info.
+// build.rs compiles this with VERSION_* and VERSION_STR defined from Cargo.toml.
+#include <winres.h>
+
+// bytesprawl.ico is icon.png at 16-256 px:
+//   python -c "from PIL import Image; Image.open('icon.png').save('bytesprawl.ico', sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)])"
+1 ICON "bytesprawl.ico"
+1 RT_MANIFEST "bytesprawl.exe.manifest"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH, 0
+PRODUCTVERSION VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH, 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "Bytesprawl"
+      VALUE "FileDescription", "Bytesprawl disk-usage map"
+      VALUE "FileVersion", VERSION_STR
+      VALUE "InternalName", "bytesprawl"
+      VALUE "LegalCopyright", "MIT License"
+      VALUE "OriginalFilename", "bytesprawl.exe"
+      VALUE "ProductName", "Bytesprawl"
+      VALUE "ProductVersion", VERSION_STR
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

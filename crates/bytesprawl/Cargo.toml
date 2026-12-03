@@ -1,0 +1,33 @@
+[package]
+name = "bytesprawl"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Bytesprawl's app model and OS integrations, shared by its UI (bytesprawl-rune)"
+
+[dependencies]
+sprawl-core = { path = "../sprawl-core" }
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+env_logger = "0.11"
+sysinfo = { version = "0.39", default-features = false, features = ["disk"] }
+trash = "5.2"
+rfd = "0.17"
+open = "5"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# getuid and access, to find the Trash an item would go to.
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Devices_DeviceAndDriverInstallation", "Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_SystemInformation", "Win32_System_Com", "Win32_System_Registry", "Win32_System_WindowsProgramming", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
+
+[build-dependencies]
+# Icon, manifest and version info in the Windows binaries (build.rs; a no-op elsewhere).
+embed-resource = "3"
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+# Property tests for fixed bugs (tests/regressions.rs, src/regressions.rs).
+proptest = "1"

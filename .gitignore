@@ -1,0 +1,7 @@
+# Build output
+/target/
+/dist/
+
+# Local editor / agent config
+/.claude/
+.DS_Store

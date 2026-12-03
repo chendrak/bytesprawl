@@ -1,0 +1,29 @@
+[package]
+name = "sprawl-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Bytesprawl's tree model, scanner and chart layouts"
+
+[dependencies]
+log = "0.4"
+# Hashes file contents when looking for duplicates.
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_Threading"] }
+
+[dev-dependencies]
+libc = "0.2"
+rayon = "1.12"
+# Property tests: fixed bugs (tests/regressions.rs) and invariants (tests/invariants.rs).
+proptest = "1"
+
+[lints.rust]
+# `cargo kani` sets cfg(kani) for the bounded proofs in src/proofs.rs.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
