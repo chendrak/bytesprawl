@@ -4,8 +4,8 @@
 //!
 //! `cargo run --release` (from the workspace root) opens the window; `-- --sample` opens the
 //! sample disk and `-- <folder>` scans a folder. Rune's headless tooling works too:
-//! `bytesprawl-rune --snap out.png --scene sample --size 1200x780` (debug builds; since Rune
-//! 412aa96 a release build only has the headless tooling with Rune's `tooling` feature).
+//! `bytesprawl-rune --snap out.png --scene sample --size 1200x780`, in a build with this
+//! crate's `tooling` feature (`cargo run --features tooling -- --snap ...`).
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -565,14 +565,17 @@ fn main() {
         vec![
             WindowSpec::from_app("main", main_app).boxed(),
             WindowSpec::from_app("quick", mini)
-                .options(WindowOptions {
-                    borderless: true,
-                    always_on_top: true,
-                    resizable: false,
-                    min_size: Some((w, h)),
-                    max_size: Some((w, h)),
-                    position,
-                    ..Default::default()
+                .options({
+                    let o = WindowOptions::default()
+                        .borderless(true)
+                        .always_on_top(true)
+                        .resizable(false)
+                        .min_size((w, h))
+                        .max_size((w, h));
+                    match position {
+                        Some(p) => o.position(p),
+                        None => o,
+                    }
                 })
                 .on_focus(tray::mini_focus)
                 .boxed(),

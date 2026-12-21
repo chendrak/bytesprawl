@@ -110,7 +110,7 @@ pub fn admin_card(k: &Kit) -> El {
             el().key("restart-wrap").mt(4.0).child(
                 Button::new("Restart as administrator")
                     .variant(ButtonVariant::Submit)
-                    .on_press_tx(|s: &mut App, tx: &mut Tx| s.restart_as_admin(tx))
+                    .on_press(|s: &mut App, tx: &mut Tx| s.restart_as_admin(tx))
                     .build(k),
             ),
         )
@@ -378,7 +378,7 @@ pub fn side_notes(s: &App, k: &Kit) -> Vec<El> {
         Some(
             Button::new("Restart as administrator")
                 .help("Windows asks first; scanning as administrator leaves no folder unreadable.")
-                .on_press_tx(|s: &mut App, tx: &mut Tx| s.restart_as_admin(tx)),
+                .on_press(|s: &mut App, tx: &mut Tx| s.restart_as_admin(tx)),
         )
     } else {
         None
@@ -1215,7 +1215,7 @@ pub fn quit_dialog(s: &App, k: &Kit, layer: &mut Vec<El>) {
             .child(
                 Button::new("Quit anyway")
                     .variant(ButtonVariant::Danger)
-                    .on_press_tx(|s: &mut App, tx: &mut Tx| {
+                    .on_press(|s: &mut App, tx: &mut Tx| {
                         s.quit_prompt = false;
                         tx.quit();
                     })
