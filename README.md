@@ -220,10 +220,10 @@ write to; `crates/bytesprawl/tests/linux_trash.rs` says how to set one up.
 ## Screenshots
 
 ```bash
-cargo run -- --snap docs/screenshots/sample.png --scene sample --size 1200x780 --scale 2
+cargo run --features tooling -- --snap docs/screenshots/sample.png --scene sample --size 1200x780 --scale 2
 ```
 
-A debug build renders any of the app's scenes headless: `home`, `sample`,
+A build with the `tooling` feature renders any of the app's scenes headless: `home`, `sample`,
 `hover`, `treemap`, `largest`, `types`, `collector`, `review`, `cleanup`,
 `changes` and more (see `scenes` in `crates/bytesprawl-rune/src/main.rs`).
 
