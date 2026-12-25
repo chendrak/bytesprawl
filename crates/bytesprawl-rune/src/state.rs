@@ -12,7 +12,7 @@ use bytesprawl::report::{Previous, Report};
 use bytesprawl::saved::{self, SavedMeta};
 use bytesprawl::settings::{self, RecentScan};
 use bytesprawl::theme::ColorMode;
-use rune::{PointerPress, TextEdit, Tx};
+use rune::{PointerPress, Tx};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -141,7 +141,8 @@ pub struct App {
     pub trashing: Option<Trashing>,
     pub toasts: Vec<Toast>,
     next_toast: u64,
-    pub search: TextEdit,
+    /// The file type opened in the Types tab: the sidebar lists its files, the chart dims the rest.
+    pub only_type: Option<sprawl_core::Category>,
     /// Hovered in the chart, the list or the collector; the others light it up.
     pub hovered: Option<Segment>,
     /// The pointer over the chart, in the chart's own points.
@@ -161,13 +162,13 @@ pub struct App {
     /// The pointer anywhere in the window, in window points.
     pub mouse: (f32, f32),
     /// Cached lists for the sidebar (Report's caches need `&mut`, views get `&`).
-    pub hits: Vec<NodeId>,
+    pub type_files: Vec<NodeId>,
     pub largest: Vec<NodeId>,
     pub types: Vec<(sprawl_core::Category, u64)>,
     /// The Cleanup tab's ideas and the Changes tab's list for the current folder.
     pub ideas: Vec<sprawl_core::suggest::Suggestion>,
     pub changes: Vec<bytesprawl::report::Change>,
-    list_key: (String, NodeId, u64, Option<Tab>),
+    list_key: (Option<sprawl_core::Category>, NodeId, u64, Tab),
     pub last_folder: Option<std::path::PathBuf>,
     /// Seconds on the app clock, from `poll`.
     pub clock: f64,
@@ -248,7 +249,7 @@ impl App {
             trashing: None,
             toasts: Vec::new(),
             next_toast: 0,
-            search: TextEdit::new(""),
+            only_type: None,
             hovered: None,
             pointer: None,
             chart: RefCell::default(),
@@ -260,12 +261,12 @@ impl App {
             drag_moved: false,
             press_at: (0.0, 0.0),
             mouse: (0.0, 0.0),
-            hits: Vec::new(),
+            type_files: Vec::new(),
             largest: Vec::new(),
             types: Vec::new(),
             ideas: Vec::new(),
             changes: Vec::new(),
-            list_key: (String::new(), 0, u64::MAX, None),
+            list_key: (None, 0, u64::MAX, Tab::Contents),
             last_folder: None,
             clock: 0.0,
             frozen_now: None,
@@ -421,7 +422,7 @@ impl App {
         self.crumb_menu = None;
         self.collector = Collector::default();
         self.hovered = None;
-        self.search = TextEdit::new("");
+        self.only_type = None;
         self.expanded.clear();
         self.context = None;
         self.zoom = None;
@@ -536,34 +537,31 @@ impl App {
         }
     }
 
-    /// Refreshes the sidebar's lists when the folder, search, tab or tree changed.
+    /// Refreshes the sidebar's lists when the folder, tab, file type or tree changed.
     /// Returns whether anything changed.
     pub fn sync(&mut self) -> bool {
         let now = self.now();
         let Some(r) = &mut self.report else {
             return false;
         };
-        r.search = self.search.text.clone();
-        let searching = r.has_search();
-        let key = (
-            r.search.trim().to_string(),
-            r.center,
-            r.generation,
-            (!searching).then_some(self.tab),
-        );
+        // A file type is open only inside the Types tab.
+        if self.tab != Tab::Types {
+            self.only_type = None;
+        }
+        r.only_type = self.only_type;
+        let key = (self.only_type, r.center, r.generation, self.tab);
         if key == self.list_key {
             return false;
         }
-        if searching {
-            self.hits = r.search_hits().to_vec();
-        } else {
-            match self.tab {
-                Tab::Largest => self.largest = r.largest_files().to_vec(),
-                Tab::Types => self.types = r.tree.category_totals(r.center),
-                Tab::Changes => self.changes = r.changes().to_vec(),
-                Tab::Cleanup => self.ideas = r.cleanup_ideas(now).to_vec(),
-                Tab::Contents => {}
+        match self.tab {
+            Tab::Largest => self.largest = r.largest_files().to_vec(),
+            Tab::Types => {
+                self.types = r.tree.category_totals(r.center);
+                self.type_files = r.type_files().to_vec();
             }
+            Tab::Changes => self.changes = r.changes().to_vec(),
+            Tab::Cleanup => self.ideas = r.cleanup_ideas(now).to_vec(),
+            Tab::Contents => {}
         }
         self.list_key = key;
         true

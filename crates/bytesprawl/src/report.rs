@@ -4,8 +4,8 @@ use sprawl_core::{NodeId, Tree};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
-/// Search shows at most this many hits (the largest).
-pub const SEARCH_LIMIT: usize = 300;
+/// A file type's list shows at most this many files (the largest).
+pub const TYPE_LIMIT: usize = 300;
 
 pub struct Report {
     pub tree: Tree,
@@ -19,11 +19,12 @@ pub struct Report {
     forward: Vec<NodeId>,
     /// Bumped whenever the tree changes, to invalidate caches.
     pub generation: u64,
-    pub search: String,
-    search_key: (String, NodeId, u64),
-    search_hits: Vec<NodeId>,
-    /// Hits plus their ancestors, for chart highlighting: one bit per node.
-    search_lit: Vec<u64>,
+    /// The one file type to list and light up in the chart, if any.
+    pub only_type: Option<sprawl_core::Category>,
+    type_key: (Option<sprawl_core::Category>, NodeId, u64),
+    type_files: Vec<NodeId>,
+    /// Those files plus the folders above them, for chart highlighting: one bit per node.
+    type_lit: Vec<u64>,
     largest: Option<(NodeId, u64, Vec<NodeId>)>,
     /// Items to light up in the chart (a hovered cleanup idea); the rest dims.
     spotlight: Option<Spotlight>,
@@ -103,10 +104,10 @@ impl Report {
             back: Vec::new(),
             forward: Vec::new(),
             generation: 0,
-            search: String::new(),
-            search_key: (String::new(), 0, u64::MAX),
-            search_hits: Vec::new(),
-            search_lit: Vec::new(),
+            only_type: None,
+            type_key: (None, 0, u64::MAX),
+            type_files: Vec::new(),
+            type_lit: Vec::new(),
             largest: None,
             spotlight: None,
             selected: None,
@@ -208,24 +209,22 @@ impl Report {
         delta
     }
 
-    pub fn has_search(&self) -> bool {
-        !self.search.trim().is_empty()
-    }
-
-    fn refresh_search(&mut self) {
-        let key = (self.search.trim().to_string(), self.center, self.generation);
-        if key == self.search_key {
+    fn refresh_type_files(&mut self) {
+        let key = (self.only_type, self.center, self.generation);
+        if key == self.type_key {
             return;
         }
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs() as i64);
-        self.search_hits = self.tree.search_query(
-            self.center,
-            &sprawl_core::query::Query::parse(&key.0, now),
-            SEARCH_LIMIT,
-        );
-        let lit = &mut self.search_lit;
+        self.type_files = match self.only_type {
+            Some(c) => {
+                let query = sprawl_core::query::Query {
+                    category: Some(c),
+                    ..Default::default()
+                };
+                self.tree.search_query(self.center, &query, TYPE_LIMIT)
+            }
+            None => Vec::new(),
+        };
+        let lit = &mut self.type_lit;
         lit.clear();
         lit.resize(self.tree.len().div_ceil(64), 0);
         let set = |lit: &mut Vec<u64>, id: NodeId| {
@@ -235,7 +234,7 @@ impl Report {
             was
         };
         let mut stack = Vec::new();
-        for &h in &self.search_hits {
+        for &h in &self.type_files {
             // The hit and the folders above it; once one is lit, so is the rest.
             let mut cur = Some(h);
             while let Some(a) = cur {
@@ -257,16 +256,18 @@ impl Report {
                 stack.extend(self.tree.children(n).iter().copied());
             }
         }
-        self.search_key = key;
+        self.type_key = key;
     }
 
-    pub fn search_hits(&mut self) -> &[NodeId] {
-        self.refresh_search();
-        &self.search_hits
+    /// The largest files of `only_type` in this folder; none when it isn't set.
+    pub fn type_files(&mut self) -> &[NodeId] {
+        self.refresh_type_files();
+        &self.type_files
     }
 
-    pub fn search_lit(&self, id: NodeId) -> bool {
-        self.search_lit
+    /// Whether `id` is one of `type_files`, or a folder above one.
+    pub fn type_lit(&self, id: NodeId) -> bool {
+        self.type_lit
             .get(id as usize / 64)
             .is_some_and(|w| w & (1 << (id % 64)) != 0)
     }

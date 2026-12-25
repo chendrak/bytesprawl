@@ -12,7 +12,7 @@ use bytesprawl::theme::{self as dtheme, ColorMode};
 use rune::{Color, Cx, Drag, El, Phase, ScrollSpec, Tx, col, el, row, text};
 use rune_kit::{
     Button, ButtonVariant, ControlSize, Kit, Menu, MenuItem, Progress, SegmentedControl, Select,
-    Spinner, TextInput,
+    Spinner,
 };
 
 /// macOS draws the window's content under a transparent title bar (Rune's default chrome).
@@ -563,21 +563,9 @@ fn toolbar(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     }
     bar = bar.child(path);
 
-    // A narrow window gets a second toolbar line for search and the chart's view and colours,
+    // A narrow window gets a second toolbar line for the chart's view and colours,
     // so nothing is pushed off the edge.
     let narrow = s.window_w < NARROW;
-    let mut search = TextInput::new(&s.search)
-        .placeholder("Search")
-        .width(if narrow { None } else { Some(190.0) })
-        .on_edit(|s: &mut App| &mut s.search)
-        .on_change(|s: &mut App, _tx: &mut Tx| {
-            s.sync();
-        });
-    // The clear button only when there's something to clear.
-    if !s.search.text.is_empty() {
-        search = search.clear_button();
-    }
-    let search = search.build(k).key("search");
     let views = ["Sunburst", "Treemap"];
     let view_i = if s.view == ViewMode::Sunburst { 0 } else { 1 };
     let labels: Vec<&str> = ColorMode::ALL.iter().map(|m| m.label()).collect();
@@ -637,7 +625,6 @@ fn toolbar(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     if !narrow {
         // The colour menu's label changes length; a fixed slot keeps the toolbar from shifting.
         return bar
-            .child(search)
             .child(views)
             .child(el().key("color-slot").w(176.0).child(color))
             .child(help);
@@ -651,7 +638,6 @@ fn toolbar(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         .gap(6.0)
         .center_y()
         .fill(style::panel())
-        .child(el().key("search-wrap").grow(1.0).min_w(0.0).child(search))
         .child(views)
         .child(color);
     col()
@@ -662,7 +648,7 @@ fn toolbar(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
 }
 
 /// Below this window width the toolbar takes two lines and the sidebar narrows.
-const NARROW: f32 = 1100.0;
+const NARROW: f32 = 1000.0;
 
 /// The sidebar's width for the window's.
 fn sidebar_width(s: &App) -> f32 {
@@ -781,6 +767,8 @@ fn tab_bar(s: &App, k: &Kit, tabs: &[(Tab, &'static str)], width: f32) -> El {
                 .cursor(rune::Cursor::Pointer)
                 .on_press(move |s: &mut App| {
                     s.tab = tab;
+                    // Clicking Types while a type is open goes back to all types.
+                    s.only_type = None;
                     if tab == Tab::Changes {
                         s.want_previous();
                     }
@@ -837,39 +825,42 @@ fn sidebar(s: &App, k: &Kit) -> El {
         );
     side = side.children(panels::side_notes(s, k));
 
-    let (rows, note): (Vec<El>, Option<String>) = if r.has_search() {
-        let n = s.hits.len();
-        let note = if n >= bytesprawl::report::SEARCH_LIMIT {
-            format!("The {n} largest matches")
-        } else {
-            format!("{n} matches")
-        };
-        (
-            id_rows(s, k, &s.hits, true),
-            Some(format!("{note} for “{}”", r.search.trim())),
-        )
+    // Changes only once there is something to compare with (or could be later).
+    let tabs: Vec<(Tab, &str)> = panels::TABS
+        .into_iter()
+        .filter(|(t, _)| *t != Tab::Changes || panels::has_changes(s))
+        .collect();
+    side = side.child(tab_bar(s, k, &tabs, sidebar_width(s) - 32.0));
+    let tab = if tabs.iter().any(|t| t.0 == s.tab) {
+        s.tab
     } else {
-        // Changes only once there is something to compare with (or could be later).
-        let tabs: Vec<(Tab, &str)> = panels::TABS
-            .into_iter()
-            .filter(|(t, _)| *t != Tab::Changes || panels::has_changes(s))
-            .collect();
-        side = side.child(tab_bar(s, k, &tabs, sidebar_width(s) - 32.0));
-        match if tabs.iter().any(|t| t.0 == s.tab) {
-            s.tab
-        } else {
-            Tab::Contents
-        } {
-            Tab::Contents => {
-                let kids = r.tree.children(r.center);
-                let note = kids.is_empty().then(|| "This folder is empty".to_string());
-                (tree_rows(s, k), note)
-            }
-            Tab::Largest => (id_rows(s, k, &s.largest, true), None),
-            Tab::Types => (type_rows(s, k), None),
-            Tab::Changes => panels::changes(s, k),
-            Tab::Cleanup => (panels::cleanup(s, k), None),
+        Tab::Contents
+    };
+    // Its own key, so a type's files don't open at the scroll position of the types.
+    let mut list_key = "list";
+    let (rows, note): (Vec<El>, Option<String>) = match (tab, s.only_type) {
+        (Tab::Contents, _) => {
+            let kids = r.tree.children(r.center);
+            let note = kids.is_empty().then(|| "This folder is empty".to_string());
+            (tree_rows(s, k), note)
         }
+        (Tab::Largest, _) => (id_rows(s, k, &s.largest, true), None),
+        (Tab::Types, Some(c)) => {
+            side = side.child(type_header(s, k, c));
+            list_key = "type-list";
+            let n = s.type_files.len();
+            let note = if n == 0 {
+                Some("None in this folder".to_string())
+            } else if n >= bytesprawl::report::TYPE_LIMIT {
+                Some(format!("The {n} largest files"))
+            } else {
+                None
+            };
+            (id_rows(s, k, &s.type_files, true), note)
+        }
+        (Tab::Types, None) => (type_rows(s, k), None),
+        (Tab::Changes, _) => panels::changes(s, k),
+        (Tab::Cleanup, _) => (panels::cleanup(s, k), None),
     };
     if let Some(note) = note {
         side = side.child(
@@ -880,7 +871,7 @@ fn sidebar(s: &App, k: &Kit) -> El {
                 .wrap(),
         );
     }
-    let list = col().key("list").w_full().gap(2.0).children(rows);
+    let list = col().key(list_key).w_full().gap(2.0).children(rows);
     side.child(
         list.scroll(ScrollSpec {
             stick_bottom: false,
@@ -1134,7 +1125,49 @@ fn row_drag(s: &mut App, id: NodeId, d: &mut Drag) {
     }
 }
 
-/// File types in this folder; clicking one searches for it.
+/// The open file type: the way back to all types, then its name and size in this folder.
+/// One line, so a small window still has room for the files.
+fn type_header(s: &App, k: &Kit, c: sprawl_core::Category) -> El {
+    let size = s.types.iter().find(|t| t.0 == c).map_or(0, |t| t.1);
+    let mut line = row()
+        .key("type-header")
+        .w_full()
+        .pr(8.0)
+        .gap(10.0)
+        .center_y()
+        .child(
+            Button::new("‹ All types")
+                .control_size(ControlSize::Small)
+                .help("Back to all file types (Esc)")
+                .on_press(|s: &mut App| {
+                    s.only_type = None;
+                    s.sync();
+                })
+                .build(k)
+                .key("all-types"),
+        )
+        .child(
+            text(c.label())
+                .key("name")
+                .font(style::STRONG)
+                .color(style::text())
+                .truncate()
+                .grow(1.0)
+                .min_w(0.0),
+        );
+    // The narrow sidebar only has room for the name.
+    if sidebar_width(s) >= 400.0 {
+        line = line.child(
+            text(format::bytes(size))
+                .key("size")
+                .font(style::STRONG)
+                .color(style::text()),
+        );
+    }
+    line
+}
+
+/// File types in this folder; clicking one lists its files.
 fn type_rows(s: &App, k: &Kit) -> Vec<El> {
     let all: u64 = s.types.iter().map(|t| t.1).sum::<u64>().max(1);
     let mut out = Vec::new();
@@ -1160,9 +1193,9 @@ fn type_rows(s: &App, k: &Kit) -> Vec<El> {
             .radius(6.0)
             .hover(k.c.hover)
             .cursor(rune::Cursor::Pointer)
-            .help(format!("Search for {} files", c.label().to_lowercase()))
+            .help(format!("Show only {}", c.label()))
             .on_press(move |s: &mut App| {
-                s.search = rune::TextEdit::new(format!("type:{}", c.keyword()));
+                s.only_type = Some(c);
                 s.sync();
             })
             .child(list_dot(color))

@@ -47,11 +47,11 @@ real desktop yet, so reports are welcome.
 ## Features
 
 - **Sunburst and treemap** views with zoom animation, hover highlighting in
-  both chart and list, a clickable path bar with sub-folder menus, back/forward
-  history and search with filters: `>1gb`, `<10mb`, `*.mov`, `type:video`,
-  `older:1y`, `newer:30d`, `is:folder` (combine freely with name words).
+  both chart and list, a clickable path bar with sub-folder menus, and back/forward
+  history.
 - **Color by folder, file type or age**, plus *Largest* (files) and *Types*
-  tabs in the sidebar; click a type to list its largest files.
+  tabs in the sidebar; click a type to list its largest files and dim the rest
+  of the chart, and *All types* (or `Esc`) to go back.
 - **Collector**: drag items (or press `C`) to collect them (they dim in the
   chart), then review every
   item with a checkbox before anything moves. Items go to the Trash / Recycle
@@ -192,10 +192,9 @@ no console window; use a debug build to see the log.
 | `⌘` + `I` | Get Info (macOS) |
 | `Ctrl`/`⌘` + `Backspace` | Collect the hovered (or picked) item |
 | `Ctrl`/`⌘` + `R`, `F5` | Rescan the folder you're in |
-| `/` or `Ctrl`/`⌘` + `F` | Search |
 | `T` | Switch sunburst / treemap |
 | `1` `2` `3` `4` | Color by folder / file type / age / changes |
-| `Esc` | Clear search, close a dialog |
+| `Esc` | Back to all file types, close a dialog |
 | `?` | Show all shortcuts |
 
 ## Test

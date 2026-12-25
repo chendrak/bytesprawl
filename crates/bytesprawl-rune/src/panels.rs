@@ -4,12 +4,12 @@
 
 use crate::state::{App, DUPES_LIST, PreviousState, Tab, Tone};
 use crate::style::{self, rgb};
-use sprawl_core::layout::Segment;
-use sprawl_core::{NodeId, format};
 use bytesprawl::platform;
 use bytesprawl::theme::{self as dtheme, ColorMode};
 use rune::{Color, El, Tx, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Dialog, Kit, Progress, Spinner};
+use sprawl_core::layout::Segment;
+use sprawl_core::{NodeId, format};
 
 fn small(key: impl Into<String>, t: impl Into<String>) -> El {
     text(t.into())
@@ -1258,14 +1258,9 @@ pub fn help_dialog(s: &App, k: &Kit, layer: &mut Vec<El>) {
     }
     keys.extend([
         ("Ctrl/⌘ + R or F5", "Rescan the folder you're in"),
-        ("/ or Ctrl/⌘ + F", "Search"),
         ("T", "Switch sunburst / treemap"),
         ("1  2  3  4", "Color by folder / file type / age / changes"),
-        ("Esc", "Clear search, close a dialog"),
-        (
-            "Search filters",
-            ">1gb  <10mb  *.mov  type:video  older:1y  newer:30d  is:folder",
-        ),
+        ("Esc", "Back to all file types, close a dialog"),
         ("?", "Show this help"),
     ]);
     let mut grid = col().key("keys").w_full().gap(6.0);

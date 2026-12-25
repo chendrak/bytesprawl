@@ -87,18 +87,6 @@ fn dragging_a_segment_onto_the_collector_collects_it() {
 }
 
 #[test]
-fn searching_lists_matches_instead_of_tabs() {
-    let mut rt = open_sample();
-    rt.update(|s, _tx| {
-        s.search = rune::TextEdit::new("docker");
-        s.sync();
-    });
-    settle(&mut rt);
-    assert!(!rt.state.hits.is_empty());
-    assert!(rt.find("tabs").is_none(), "tabs hide while searching");
-}
-
-#[test]
 fn opening_a_folder_zooms_the_sunburst() {
     let mut rt = open_sample();
     let (x, y) = users_point(&rt);
@@ -276,7 +264,7 @@ fn preferences_survive_a_round_trip() {
 }
 
 #[test]
-fn a_narrow_window_puts_search_on_a_second_toolbar_line() {
+fn a_narrow_window_puts_the_views_on_a_second_toolbar_line() {
     let mut app = App::new();
     sample(&mut app);
     let mut rt = Runtime::new(
@@ -469,16 +457,17 @@ fn frame_times() {
             }
             let hover_wide = ms(t, 30);
             let t = Instant::now();
-            for q in ["f", "fi", "fil", "file", "file1"] {
+            for c in &sprawl_core::Category::ALL[..5] {
                 rt.update(move |s, _| {
-                    s.search = rune::TextEdit::new(q);
+                    s.tab = Tab::Types;
+                    s.only_type = Some(*c);
                     s.sync();
                 });
                 rt.frame(1.0 / 60.0);
             }
-            let typing = ms(t, 5);
+            let types = ms(t, 5);
             println!(
-                "{view:?} {tab:?}: open {open:.1} ms, idle {idle:.2}, hover {hover:.2}, open wide (40 frames) {zoom:.2}, hover wide {hover_wide:.2}, search key {typing:.1} ms/frame"
+                "{view:?} {tab:?}: open {open:.1} ms, idle {idle:.2}, hover {hover:.2}, open wide (40 frames) {zoom:.2}, hover wide {hover_wide:.2}, open type {types:.1} ms/frame"
             );
         }
     }
@@ -1030,16 +1019,48 @@ fn clicking_a_file_type_lists_its_files() {
     });
     settle(&mut rt);
     click(&mut rt, "type-Video");
-    assert_eq!(rt.state.search.text, "type:video");
+    let video = sprawl_core::NodeKind::File(sprawl_core::Category::Video);
     let r = rt.state.report.as_ref().unwrap();
-    assert!(!rt.state.hits.is_empty());
+    let files = &rt.state.type_files;
+    assert!(!files.is_empty());
+    assert!(files.iter().all(|&id| r.tree.node(id).kind == video));
+    // The chart lights the listed files up and dims the rest.
+    assert!(r.type_lit(files[0]));
     assert!(
-        rt.state
-            .hits
+        r.tree
+            .largest_files(r.center, 60)
             .iter()
-            .all(|&id| r.tree.node(id).kind
-                == sprawl_core::NodeKind::File(sprawl_core::Category::Video))
+            .any(|&id| !r.type_lit(id))
     );
+}
+
+/// Every way out of an open file type: its button, Esc, the Types tab and any other tab.
+#[test]
+fn leaving_a_file_type() {
+    let mut rt = open_sample();
+    type Leave = fn(&mut Runtime<App>);
+    let ways: [(&str, Leave); 4] = [
+        ("button", |rt| click(rt, "all-types")),
+        ("Esc", |rt| assert!(key(rt, rune::Key::Escape))),
+        ("Types tab", |rt| click(rt, "tab-Types")),
+        ("Largest tab", |rt| click(rt, "tab-Largest")),
+    ];
+    for (way, leave) in ways {
+        rt.update(|s, _| {
+            s.tab = crate::state::Tab::Types;
+            s.sync();
+        });
+        settle(&mut rt);
+        click(&mut rt, "type-Video");
+        assert!(rt.state.only_type.is_some(), "{way}: opened");
+        assert!(rt.find("tabs").is_some(), "{way}: tabs stay");
+        leave(&mut rt);
+        settle(&mut rt);
+        assert_eq!(rt.state.only_type, None, "{way}");
+        let r = rt.state.report.as_ref().unwrap();
+        assert_eq!(r.only_type, None, "{way}: the chart is whole again");
+        assert!(rt.find("type-header").is_none(), "{way}");
+    }
 }
 
 #[test]

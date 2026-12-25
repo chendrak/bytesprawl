@@ -349,7 +349,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     area
 }
 
-/// Fill of a segment after search, collector and hover tints.
+/// Fill of a segment after the type filter, collector and hover tints.
 fn tint(
     s: &App,
     report: &Report,
@@ -367,7 +367,7 @@ fn tint(
     if s.is_collected(owner) {
         c = theme::dim(c, 0.6);
     }
-    if report.has_search() && !seg.node().is_some_and(|id| report.search_lit(id)) {
+    if report.only_type.is_some() && !seg.node().is_some_and(|id| report.type_lit(id)) {
         c = theme::dim(c, 0.78);
     }
     // A hovered cleanup idea or duplicate card lights up its items; the rest dims.
@@ -409,14 +409,14 @@ fn sunburst(s: &App, report: &Report, cache: &ChartCache, now: i64, over_up: boo
     {
         return area.child(frame);
     }
-    // The rings change only with the folder, size, colours, search or collector, so a hover
+    // The rings change only with the folder, size, colours, type filter or collector, so a hover
     // reuses them (`memo`) and draws its highlight in a small layer on top.
     let version = (
         (rings.cx.to_bits(), rings.cy.to_bits()),
         (s.report_serial(), report.center),
         report.generation,
         s.color as u8,
-        report.search.trim().to_string(),
+        report.only_type,
         s.collector.items.clone(),
         now / 3600,
         // The previous scan (Changes colours) and a hovered cleanup card's spotlight.
