@@ -84,10 +84,9 @@ fn on_key(s: &mut App, e: &KeyEvent, tx: &mut Tx) -> bool {
             s.show_help = false;
         } else if s.color_open {
             s.color_open = false;
-        } else if !s.search.text.is_empty() {
-            s.search = rune::TextEdit::new("");
+        } else if s.only_type.is_some() {
+            s.only_type = None;
             s.sync();
-            tx.blur();
         } else {
             return false;
         }
@@ -106,11 +105,6 @@ fn on_key(s: &mut App, e: &KeyEvent, tx: &mut Tx) -> bool {
         return false;
     }
     let is_cmd = |c: char| e.key == Key::Command(c);
-    // Search: Ctrl/⌘+F or /.
-    if is_cmd('f') || matches!(&e.key, Key::Text(t) if t == "/") {
-        tx.focus("search", true);
-        return true;
-    }
     // The item under the mouse, else the one picked with the arrow keys.
     let target = s
         .hovered
@@ -289,16 +283,17 @@ fn home_recent(s: &mut App) {
 fn scanning_demo(s: &mut App, table: Option<u32>) {
     use std::sync::atomic::Ordering::Relaxed;
     let gb = 1_000_000_000u64;
-    let job = bytesprawl::platform::ScanJob::frozen("Local Disk (C:)".into(), Some(400 * gb), |p| {
-        if let Some(t) = table {
-            p.reading_table.store(true, Relaxed);
-            p.table_read.store(t, Relaxed);
-        } else {
-            p.files.store(812_406, Relaxed);
-            p.dirs.store(96_117, Relaxed);
-            p.bytes.store(163 * gb, Relaxed);
-        }
-    });
+    let job =
+        bytesprawl::platform::ScanJob::frozen("Local Disk (C:)".into(), Some(400 * gb), |p| {
+            if let Some(t) = table {
+                p.reading_table.store(true, Relaxed);
+                p.table_read.store(t, Relaxed);
+            } else {
+                p.files.store(812_406, Relaxed);
+                p.dirs.store(96_117, Relaxed);
+                p.bytes.store(163 * gb, Relaxed);
+            }
+        });
     s.start_scan(job, Some(512 * gb));
 }
 
@@ -321,6 +316,14 @@ fn context_open(s: &mut App) {
 fn sample(s: &mut App) {
     s.frozen_now = Some(sprawl_core::demo::NOW);
     s.open_sample();
+}
+
+/// The Types tab with one file type open.
+fn type_open(s: &mut App) {
+    sample(s);
+    s.tab = Tab::Types;
+    s.only_type = Some(sprawl_core::Category::Archive);
+    s.sync();
 }
 
 fn hover_first(s: &mut App) {
@@ -460,6 +463,11 @@ fn main() {
                 s.color = bytesprawl::theme::ColorMode::Kind;
                 s.tab = Tab::Types;
                 s.sync();
+            }),
+            ("type-files", type_open),
+            ("type-files-narrow", |s| {
+                type_open(s);
+                s.window_w = 720.0;
             }),
             ("collector", collected),
             ("review", |s| {

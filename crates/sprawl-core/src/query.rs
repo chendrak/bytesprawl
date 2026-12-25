@@ -1,4 +1,4 @@
-//! The search box's little language. Words match names; filters narrow by
+//! A little search language (the app itself has no search box). Words match names; filters narrow by
 //! size, type, extension and age. Everything given must match.
 //!
 //! `cache`, `>1gb`, `<500mb`, `*.mov`, `ext:dmg`, `type:video`, `older:1y`,

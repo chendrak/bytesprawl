@@ -17,8 +17,9 @@ administrator, the per-item review, remembered settings or the quit warning yet.
   administrator (a full `C:` in seconds) and walks folders otherwise. Linux
   walks one file system with `std::fs`.
 - **Explore** a sunburst or treemap with zoom, a clickable path bar,
-  back/forward, keyboard navigation, search filters (`>1gb`, `type:video`,
-  `older:1y`, …) and color by folder, file type, age or changes.
+  back/forward, keyboard navigation and color by folder, file type, age or
+  changes. The Types tab opens one type at a time; *All types* or `Esc` goes
+  back.
 - **Clean up**: drag items into the collector, review every one, and move them
   to the Trash / Recycle Bin on a background thread. Items that changed since
   the scan stay collected; on Windows, drives without a Recycle Bin are refused.

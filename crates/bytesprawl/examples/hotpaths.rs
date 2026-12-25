@@ -165,10 +165,10 @@ fn main() {
         });
     }
     let mut report = Report::new(tree.clone(), None);
-    report.search = "file1".into();
-    time("search + highlight set (Report, root)", runs, || {
+    report.only_type = Some(sprawl_core::Category::Video);
+    time("type files + highlight set (Report, root)", runs, || {
         report.generation += 1;
-        report.search_hits().len()
+        report.type_files().len()
     });
 
     let params = layout::SunburstParams::default();
